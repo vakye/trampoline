@@ -1,27 +1,27 @@
 
 #include "tr.h"
 
-#define MAX_PARTICLE_COUNT  (4096)
-#define TIME_STEP           (1.0f / 1000.0f)
+#define MAX_PARTICLE_COUNT  (512)
+#define TIME_STEP           (1.0f / 4000.0f)
 #define VIEW_HEIGHT         (40.0f)
 
 // NOTE(vak): Boundary that the particles are contained in.
-#define BOUNDARY_MIN_X      (-10.0f)
-#define BOUNDARY_MIN_Y      (-10.0f)
-#define BOUNDARY_MAX_X      (+10.0f)
-#define BOUNDARY_MAX_Y      (+10.0f)
+#define BOUNDARY_MIN_X      (-12.0f)
+#define BOUNDARY_MIN_Y      (-12.0f)
+#define BOUNDARY_MAX_X      (+12.0f)
+#define BOUNDARY_MAX_Y      (+12.0f)
 
 // NOTE(vak): The equilibrium (bonding distance) between particles.
-#define LENNARD_JONES_SIGMA     (2.0f)
+#define LENNARD_JONES_SIGMA     (1.25f)
 
 // NOTE(vak): Scales the Lennard Jones potential. Thereby, controlling
 // the intensity of the attraction and repulsion between particles.
-#define LENNARD_JONES_EPSILON   (20000.0f)
+#define LENNARD_JONES_EPSILON   (1.0f)
 
 // NOTE(vak): Target temperature in some imaginary unit...
 // Higher means that the particles velocities will be scaled
 // so that the target temperature is achieved.
-#define TARGET_TEMPERATURE      (273.0f)
+#define TARGET_TEMPERATURE      (50.0f)
 
 typedef struct
 {
@@ -30,8 +30,8 @@ typedef struct
 
     tr_f32 X;
     tr_f32 Y;
-    tr_f32 LastX;
-    tr_f32 LastY;
+    tr_f32 DX;
+    tr_f32 DY;
     tr_f32 DDX;
     tr_f32 DDY;
 } particle;
@@ -49,8 +49,6 @@ static void AddParticle(tr_f32 X, tr_f32 Y, tr_f32 Radius, tr_f32 Mass)
 
         Particle->X = X;
         Particle->Y = Y;
-        Particle->LastX = X;
-        Particle->LastY = Y;
         Particle->Radius = Radius;
 
         if (Mass > 1e-10f)
@@ -73,7 +71,7 @@ void Setup(void)
 
     tr_random Entropy = {.State = 0x1234};
 
-    for (tr_u32 Index = 0; Index < 30; Index++)
+    for (tr_u32 Index = 0; Index < 100; Index++)
     {
         tr_f32 X = SpawnMinX + trRandomF32(&Entropy, 0.0f, SpawnSizeX);
         tr_f32 Y = SpawnMinY + trRandomF32(&Entropy, 0.0f, SpawnSizeY);
@@ -189,6 +187,36 @@ static void Simulate(tr_f32 TimeStep)
         }
     }
 
+    // NOTE(vak): Compute bond force
+
+    for (tr_u32 Index = 0; Index < ParticleCount/2; Index++)
+    {
+        particle* ParticleA = Particles + Index;
+        particle* ParticleB = Particles + Index + ParticleCount/2;
+
+        tr_f32 DeltaX = ParticleB->X - ParticleA->X;
+        tr_f32 DeltaY = ParticleB->Y - ParticleA->Y;
+
+        tr_f32 DistanceSq = DeltaX*DeltaX + DeltaY*DeltaY;
+
+        if (DistanceSq > 1e-10f)
+        {
+            tr_f32 InvDistanceSq = 1.0f / DistanceSq;
+            tr_f32 InvDistance = trSquareRootF32(InvDistanceSq);
+
+            tr_f32 TangentX = DeltaX * InvDistance;
+            tr_f32 TangentY = DeltaY * InvDistance;
+
+            tr_f32 Force = 1000.0f * InvDistanceSq;
+
+            ParticleA->DDX += TangentX * Force;
+            ParticleA->DDY += TangentY * Force;
+
+            ParticleB->DDX -= TangentX * Force;
+            ParticleB->DDY -= TangentY * Force;
+        }
+    }
+
     // NOTE(vak): Compute system kinetic energy so that
     // we can scale the particle velocities to achieve
     // the desired temperature.
@@ -210,8 +238,8 @@ static void Simulate(tr_f32 TimeStep)
     {
         particle* Particle = Particles + Index;
 
-        tr_f32 VelocityX = (Particle->X - Particle->LastX) / TimeStep;
-        tr_f32 VelocityY = (Particle->Y - Particle->LastY) / TimeStep;
+        tr_f32 VelocityX = Particle->DX + Particle->DDX * TimeStep;
+        tr_f32 VelocityY = Particle->DY + Particle->DDY * TimeStep;
 
         tr_f32 VelocitySq = VelocityX*VelocityX + VelocityY*VelocityY;
 
@@ -229,17 +257,14 @@ static void Simulate(tr_f32 TimeStep)
     {
         particle* Particle = Particles + Index;
 
-        tr_f32 TranslationX = VelocityScale * (Particle->X - Particle->LastX) + Particle->DDX * TimeStep * TimeStep;
-        tr_f32 TranslationY = VelocityScale * (Particle->Y - Particle->LastY) + Particle->DDY * TimeStep * TimeStep;
+        Particle->DX += Particle->DDX * TimeStep;
+        Particle->DY += Particle->DDY * TimeStep;
 
-        tr_f32 NewX = Particle->X + TranslationX;
-        tr_f32 NewY = Particle->Y + TranslationY;
+        Particle->DX *= VelocityScale;
+        Particle->DY *= VelocityScale;
 
-        Particle->LastX = Particle->X;
-        Particle->LastY = Particle->Y;
-
-        Particle->X = NewX;
-        Particle->Y = NewY;
+        Particle->X += Particle->DX * TimeStep;
+        Particle->Y += Particle->DY * TimeStep;
     }
 
     // NOTE(vak): Solve boundary constraints
@@ -265,6 +290,12 @@ static void Simulate(tr_f32 TimeStep)
 
         Particle->X += CorrectionX;
         Particle->Y += CorrectionY;
+
+        if (CorrectionX != 0.0f)
+            Particle->DX = -Particle->DX;
+
+        if (CorrectionY != 0.0f)
+            Particle->DY = -Particle->DY;
     }
 }
 
