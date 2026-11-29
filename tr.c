@@ -4863,10 +4863,16 @@ tr_func void trTexturedRect2D(
 //
 // The font used is Proggy Clean at 32px.
 
+tr_func tr_f32 trGetGlyphAdvance(char Character)
+{
+    tr_f32 GlyphWidth = 15.0f;
+    return (GlyphWidth);
+}
+
 tr_func tr_f32 trMeasureTextWidth(tr_str Text)
 {
-    tr_usize MaxRowCharCount = 0;
-    tr_usize RowCharCount = 0;
+    tr_f32 Result = 0.0f;
+    tr_f32 OffsetX = 0.0f;
 
     for (tr_usize Index = 0; Index < Text.Size; Index++)
     {
@@ -4874,23 +4880,20 @@ tr_func tr_f32 trMeasureTextWidth(tr_str Text)
 
         if ((Character >= 32) && (Character <= 126))
         {
-            RowCharCount++;
+            OffsetX += trGetGlyphAdvance(Character);
         }
         else if (Character == '\t')
         {
-            RowCharCount += 4;
+            OffsetX += 4 * trGetGlyphAdvance(' ');
         }
         else if (Character == '\n')
         {
-            MaxRowCharCount = TR_MAX(MaxRowCharCount, RowCharCount);
-            RowCharCount = 0;
+            Result = TR_MAX(Result, OffsetX);
+            OffsetX = 0.0f;
         }
     }
 
-    MaxRowCharCount = TR_MAX(MaxRowCharCount, RowCharCount);
-
-    tr_f32 GlyphWidth = 15.0f;
-    tr_f32 Result = MaxRowCharCount * GlyphWidth;
+    Result = TR_MAX(Result, OffsetX);
 
     return (Result);
 }

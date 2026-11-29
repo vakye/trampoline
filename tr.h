@@ -641,6 +641,8 @@ tr_func void trTexturedRect2D(
 // Proggy Clean at 32px, which is pretty good for
 // debugging and basic UIs.
 
+tr_func tr_f32 trGetGlyphAdvance(char Character);
+
 tr_func tr_f32 trMeasureTextWidth(tr_str Text);
 tr_func tr_f32 trMeasureTextHeight(tr_str Text);
 tr_func tr_f32 trGetTextLineHeight(void);
