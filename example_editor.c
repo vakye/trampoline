@@ -80,6 +80,8 @@ static tr_b32 IsPunctuation(char Character);
 
 // NOTE(vak): Actions
 
+static void SaveBufferToFile(void);
+
 static void ToggleEditorMode(void);
 static void ToggleEditorModeAndNewLineAbove(void);
 static void ToggleEditorModeAndNewLineBelow(void);
@@ -121,7 +123,7 @@ void Setup(void)
     trToggleFullscreen();
     trSetTargetFPS(120.0f);
 
-    App.BufferFileName = trStr("example_editor.c");
+    App.BufferFileName = trStr("example_rect.c");
 
     tr_loaded_file LoadedFile = {0};
     if (trLoadFile(&LoadedFile, App.BufferFileName))
@@ -191,6 +193,8 @@ static void EditorNormalModeOnKeyDown(tr_key Key)
             case TR_KEY_X:              CutMarkedRange(); break;
             case TR_KEY_C:              CopyMarkedRange(); break;
             case TR_KEY_V:              PasteAtCursor(); break;
+
+            case TR_KEY_S:              SaveBufferToFile(); break;
         }
     }
     else if (App.ModifierFlags == (MODIFIER_FLAG_CTRL|MODIFIER_FLAG_SHIFT))
@@ -243,7 +247,17 @@ static void EditorInsertModeOnKeyDown(tr_key Key)
             case TR_KEY_TAB:            InsertTabulation(); break;
         }
     }
+    else if (App.ModifierFlags == MODIFIER_FLAG_CTRL)
+    {
+        // NOTE(vak): *Only* ctrl down
 
+        switch (Key)
+        {
+            default: break;
+
+            case TR_KEY_S:              SaveBufferToFile(); break;
+        }
+    }
 }
 
 void Frame(tr_f32 LastFrameTime)
@@ -834,6 +848,16 @@ static tr_b32 IsPunctuation(char Character)
 }
 
 // NOTE(vak): Actions implementation
+
+static void SaveBufferToFile(void)
+{
+    if (!trIsNilString(App.BufferFileName))
+    {
+        trWriteEntireFile(App.BufferFileName, App.Buffer, App.BufferSize);
+
+        App.BufferModified = TR_FALSE;
+    }
+}
 
 static void ToggleEditorMode(void)
 {

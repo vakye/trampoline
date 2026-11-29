@@ -536,6 +536,8 @@ typedef struct
 tr_func tr_b32 trLoadFile(tr_loaded_file* Loaded, tr_str FilePath);
 tr_func void trUnloadFile(tr_loaded_file* Loaded);
 
+tr_func tr_b32 trWriteEntireFile(tr_str FilePath, void* Data, tr_usize Size);
+
 tr_func tr_usize trWriteStdOut(void* Data, tr_usize Size);
 tr_func tr_usize trWriteStdErr(void* Data, tr_usize Size);
 

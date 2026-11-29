@@ -1177,6 +1177,62 @@ tr_func void trUnloadFile(tr_loaded_file* Loaded)
     trZeroType(Loaded);
 }
 
+tr_func tr_b32 trWriteEntireFile(tr_str FilePath, void* Data, tr_usize Size)
+{
+    if (trIsNilString(FilePath))
+        return (TR_FALSE);
+
+    static char NullTerminated[4096] = {0};
+
+    if (FilePath.Size + 1 > sizeof(NullTerminated))
+        return (TR_FALSE);
+
+    trCopyMemory(NullTerminated, FilePath.Data, FilePath.Size);
+    NullTerminated[FilePath.Size] = '\0';
+
+    tr_b32 Okay = TR_TRUE;
+
+    tr_s32 FileDescriptor = -1;
+
+    {
+        FileDescriptor = trLinuxSyscall(
+            TR_LINUX_SYSCALL_NR_OPEN,
+            (tr_usize)NullTerminated,
+            0x241, // NOTE(vak): O_WRONLY|O_CREAT|O_TRUNC
+            0666,
+            0, 0, 0
+        );
+
+        Okay &= (FileDescriptor >= 0);
+    }
+
+    if (FileDescriptor >= 0)
+    {
+        tr_ssize WriteResult = (tr_ssize)trLinuxSyscall(
+            TR_LINUX_SYSCALL_NR_WRITE,
+            FileDescriptor,
+            (tr_usize)Data,
+            Size,
+            0, 0, 0
+        );
+
+        tr_usize BytesWritten = TR_MAX(WriteResult, 0);
+
+        Okay &= (BytesWritten == Size);
+    }
+
+    if (FileDescriptor >= 0)
+    {
+        trLinuxSyscall(
+            TR_LINUX_SYSCALL_NR_CLOSE,
+            FileDescriptor,
+            0, 0, 0, 0, 0
+        );
+    }
+
+    return (Okay);
+}
+
 tr_func tr_usize trWriteStdOut(void* Data, tr_usize Size)
 {
     tr_ssize BytesWritten = (tr_ssize)trLinuxSyscall(
