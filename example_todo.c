@@ -4,13 +4,14 @@
 typedef struct
 {
     tr_str Text;
+    tr_b32 Checked;
 } todo_entry;
 
 static todo_entry TodoEntries[] =
 {
-    {trStaticStr("Write example_todo.c")},
-    {trStaticStr("Meeting for Exploring Computer Science project")},
-    {trStaticStr("Meeting for Exploring Computer Science project. The quick brown fox jumps over the lazy dog.")},
+    {trStaticStr("Write example_todo.c"), TR_TRUE},
+    {trStaticStr("Meeting for Exploring Computer Science project"), TR_FALSE},
+    {trStaticStr("Meeting for Exploring Computer Science project. The quick brown fox jumps over the lazy dog."), TR_FALSE},
 };
 
 void Setup(void)
@@ -43,11 +44,14 @@ void Frame(tr_f32 LastFrameTime)
 
         tr_str Text = Entry->Text;
 
+        tr_f32 CheckboxSizeY = trGetTextLineHeight() * 0.65f;
+        tr_f32 CheckboxSizeX = CheckboxSizeY;
+
         tr_f32 ContentAreaSizeX = (BoundMaxX - BoundMinX) - 2*MarginX;
         tr_f32 ContentAreaSizeY = trGetTextLineHeight();
 
         {
-            tr_f32 OffsetX = 0.0f;
+            tr_f32 OffsetX = CheckboxSizeX + 2*PadX;
 
             for (tr_usize Index = 0; Index < Text.Size; Index++)
             {
@@ -86,7 +90,44 @@ void Frame(tr_f32 LastFrameTime)
             0.12f, 0.14f, 0.16f, 0.8f
         );
 
-        tr_f32 TextX = X + MarginX;
+        tr_f32 CheckboxX = X + MarginX;
+        tr_f32 CheckboxY = Y + trGetTextLineHeight() * 0.85f;
+
+        if (Entry->Checked)
+        {
+            trRectOutline2D(
+                CheckboxX,
+                CheckboxY,
+                CheckboxX + CheckboxSizeX,
+                CheckboxY + CheckboxSizeY,
+                2.0f,
+                0.7f, 0.9f, 0.8f, 1.0f
+            );
+
+            tr_f32 InnerPadX = CheckboxSizeX * 0.3f;
+            tr_f32 InnerPadY = CheckboxSizeY * 0.3f;
+
+            trRect2D(
+                CheckboxX + InnerPadX,
+                CheckboxY + InnerPadY,
+                CheckboxX + CheckboxSizeX - InnerPadX,
+                CheckboxY + CheckboxSizeY - InnerPadY,
+                0.7f, 0.9f, 0.8f, 1.0f
+            );
+        }
+        else
+        {
+            trRectOutline2D(
+                CheckboxX,
+                CheckboxY,
+                CheckboxX + CheckboxSizeX,
+                CheckboxY + CheckboxSizeY,
+                2.0f,
+                0.9f, 0.4f, 0.5f, 1.0f
+            );
+        }
+
+        tr_f32 TextX = CheckboxX + CheckboxSizeX + 2*PadX;
         tr_f32 TextY = Y + 0.5f*(BoxSizeY - ContentAreaSizeY);
 
         tr_f32 OffsetX = 0.0f;
@@ -97,6 +138,8 @@ void Frame(tr_f32 LastFrameTime)
         for (; Index < Text.Size; Index++)
         {
             char Character = Text.Data[Index];
+
+            tr_f32 MaxOffsetX = ContentAreaSizeX - (TextX - CheckboxX);
 
             if ((Character >= 32) && (Character <= 126))
             {
@@ -119,12 +162,13 @@ void Frame(tr_f32 LastFrameTime)
                     0.9f, 0.9f, 0.9f, 1.0f
                 );
 
+                TextX = CheckboxX;
                 TextY += trGetTextLineHeight();
 
                 LineBeginIndex = Index + 1;
             }
 
-            if (OffsetX > ContentAreaSizeX)
+            if (OffsetX > MaxOffsetX)
             {
                 OffsetX = 0.0f;
 
@@ -137,6 +181,7 @@ void Frame(tr_f32 LastFrameTime)
                     0.9f, 0.9f, 0.9f, 1.0f
                 );
 
+                TextX = CheckboxX;
                 TextY += trGetTextLineHeight();
 
                 LineBeginIndex = Index;
