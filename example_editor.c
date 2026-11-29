@@ -27,6 +27,9 @@ typedef struct
     tr_u32 Mark;
     tr_u32 PreferredColumn;
 
+    tr_str BufferFileName;
+    tr_b32 BufferModified;
+
     tr_u32 BufferSize;
     tr_u8 Buffer[512 * 1024];
 
@@ -118,8 +121,10 @@ void Setup(void)
     trToggleFullscreen();
     trSetTargetFPS(120.0f);
 
+    App.BufferFileName = trStr("example_editor.c");
+
     tr_loaded_file LoadedFile = {0};
-    if (trLoadFile(&LoadedFile, trStr("example_editor.c")))
+    if (trLoadFile(&LoadedFile, App.BufferFileName))
     {
         TR_ASSERT(LoadedFile.Size <= sizeof(App.Buffer));
 
@@ -575,6 +580,52 @@ void Frame(tr_f32 LastFrameTime)
             CursorR, CursorG, CursorB, CursorA
         );
     }
+
+    // NOTE(vak): Draw status bar (file name, modified, ...)
+    {
+        tr_f32 MarginX = 8.0f;
+        tr_f32 MarginY = 8.0f;
+
+        tr_f32 PadX = 16.0f;
+
+        tr_f32 BarSizeX = trGetWindowWidth();
+        tr_f32 BarSizeY = trGetTextLineHeight() + 2*MarginX;
+
+        tr_f32 BarMinX = 0.0f;
+        tr_f32 BarMinY = trGetWindowHeight() - BarSizeY;
+
+        trRect2D(
+            BarMinX,
+            BarMinY,
+            BarMinX + BarSizeX,
+            BarMinY + BarSizeY,
+            0.08f, 0.09f, 0.1f, 0.95f
+        );
+
+        tr_f32 TextX = MarginX;
+        tr_f32 TextY = BarMinY + 0.5f*(BarSizeY - trGetTextLineHeight());
+
+        trText2D(
+            App.BufferFileName,
+            TextX, TextY,
+            0.9f, 0.9f, 0.9f, 1.0f
+        );
+
+        TextX += trMeasureTextWidth(App.BufferFileName) + PadX;
+
+        if (App.BufferModified)
+        {
+            tr_str Text = trStr("[+]");
+
+            trText2D(
+                Text,
+                TextX, TextY,
+                0.5f, 0.8f, 0.8f, 1.0f
+            );
+
+            TextX += trMeasureTextWidth(Text) + PadX;
+        }
+    }
 }
 
 // NOTE(vak): Buffer implementation
@@ -599,6 +650,8 @@ static void InsertCharacterAt(tr_u32 Offset, char Character)
 
     if (App.Cursor > Offset)
         App.Cursor++;
+
+    App.BufferModified = TR_TRUE;
 }
 
 static void InsertStringAt(tr_u32 Offset, tr_str String)
@@ -625,6 +678,8 @@ static void InsertStringAt(tr_u32 Offset, tr_str String)
 
     if (App.Cursor > Offset)
         App.Cursor += String.Size;
+
+    App.BufferModified = TR_TRUE;
 }
 
 static void DeleteCharacterAt(tr_u32 Offset)
@@ -644,6 +699,8 @@ static void DeleteCharacterAt(tr_u32 Offset)
 
     if (App.Cursor > Offset)
         App.Cursor--;
+
+    App.BufferModified = TR_TRUE;
 }
 
 static void DeleteRangeAt(tr_u32 Offset, tr_u32 Size)
@@ -667,6 +724,8 @@ static void DeleteRangeAt(tr_u32 Offset, tr_u32 Size)
         App.Cursor = Offset;
     if (App.Cursor > Offset)
         App.Cursor -= Size;
+
+    App.BufferModified = TR_TRUE;
 }
 
 static tr_u32 SeekLineStartAt(tr_u32 Offset)
